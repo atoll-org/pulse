@@ -1,5 +1,6 @@
 # Rust 构建产物
 /src-tauri/target/
+/src-tauri/gen/schemas/
 
 # 前端（第二部分引入）
 node_modules/
