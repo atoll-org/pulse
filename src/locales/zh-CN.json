@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "Pulse",
+    "waiting": "等待数据…",
+    "live": "实时监控中"
+  },
+  "metric": {
+    "cpu": "CPU",
+    "gpu": "GPU",
+    "memory": "内存",
+    "network": "网络",
+    "down": "下行",
+    "up": "上行"
+  },
+  "section": {
+    "core": "核心指标",
+    "trend": "趋势图",
+    "detail": "详细信息",
+    "cores": "逐核利用率",
+    "sensors": "传感器",
+    "cpuTrend": "CPU 利用率",
+    "gpuTrend": "GPU 利用率 / 温度",
+    "memoryTrend": "内存历史",
+    "networkTrend": "网络吞吐"
+  },
+  "sensor": {
+    "bridgeUnavailable": "传感器桥接不可用。安装 LHM 服务后可读取 CPU 温度、功耗与 NVMe 温度。",
+    "empty": "桥接已连接，但当前没有可读传感器。"
+  },
+  "settings": {
+    "title": "设置",
+    "language": "语言",
+    "powerSave": "省电模式",
+    "alwaysOnTop": "始终置顶",
+    "autoUpdate": "自动检查更新",
+    "openLogs": "打开日志目录",
+    "checkUpdate": "检查更新",
+    "updateAvailable": "发现新版本",
+    "upToDate": "已是最新",
+    "networkError": "检查更新失败，请检查网络",
+    "openDownloadPage": "在浏览器中打开下载页"
+  },
+  "compact": {
+    "hint": "双击展开仪表盘"
+  }
+}

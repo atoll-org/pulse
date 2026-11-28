@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::clock::{Clock, SystemClock};
-use crate::provider::{MetricProvider, ProviderError};
+use crate::provider::MetricProvider;
 use crate::snapshot::{HardwareSnapshot, MetricKind};
 use crate::sink::EventSink;
 
@@ -25,16 +25,21 @@ pub struct StaticPolicy {
     memory: Duration,
     network: Duration,
     disk: Duration,
+    gpu: Duration,
+    sensors: Duration,
     tick: Duration,
 }
 
 impl StaticPolicy {
     /// 构造自定义间隔（测试用）。
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         cpu: Duration,
         memory: Duration,
         network: Duration,
         disk: Duration,
+        gpu: Duration,
+        sensors: Duration,
         tick: Duration,
     ) -> Self {
         Self {
@@ -42,27 +47,33 @@ impl StaticPolicy {
             memory,
             network,
             disk,
+            gpu,
+            sensors,
             tick,
         }
     }
 
-    /// 插电默认：CPU / 内存 / 网络 1 秒，磁盘 5 秒，主循环 100 毫秒。
+    /// 插电默认：CPU / 内存 / 网络 1 秒，GPU 2 秒，磁盘与 LHM 桥接 5 秒，主循环 100 毫秒。
     pub fn ac() -> Self {
         Self::new(
             Duration::from_secs(1),
             Duration::from_secs(1),
             Duration::from_secs(1),
             Duration::from_secs(5),
+            Duration::from_secs(2),
+            Duration::from_secs(5),
             Duration::from_millis(100),
         )
     }
 
-    /// 电池降频：CPU / 内存 2 秒，磁盘 10 秒；网络保持 1 秒（PRD 降频清单未含网络）。
+    /// 电池降频：CPU / 内存 2 秒，GPU 5 秒，磁盘与 LHM 桥接 10 秒；网络保持 1 秒。
     pub fn battery() -> Self {
         Self::new(
             Duration::from_secs(2),
             Duration::from_secs(2),
             Duration::from_secs(1),
+            Duration::from_secs(10),
+            Duration::from_secs(5),
             Duration::from_secs(10),
             Duration::from_millis(100),
         )
@@ -76,6 +87,8 @@ impl SamplingPolicy for StaticPolicy {
             MetricKind::Memory => self.memory,
             MetricKind::Network => self.network,
             MetricKind::Disk => self.disk,
+            MetricKind::Gpu => self.gpu,
+            MetricKind::Sensors => self.sensors,
         }
     }
 
@@ -90,7 +103,9 @@ pub struct Sampler<S: EventSink, C: Clock = SystemClock> {
     providers: Vec<Box<dyn MetricProvider>>,
     sink: S,
     clock: C,
-    last_ms: HashMap<MetricKind, u64>,
+    /// 按 provider 索引而非指标域记录上次采样：多块 GPU 是同 kind 的多个实例，
+    /// 若按 kind 记录，第二块永远不会到期。
+    last_ms: HashMap<usize, u64>,
 }
 
 impl<S: EventSink, C: Clock> Sampler<S, C> {
@@ -109,10 +124,10 @@ impl<S: EventSink, C: Clock> Sampler<S, C> {
         let now = self.clock.now_ms();
         let mut snapshot = HardwareSnapshot::new(now);
 
-        for provider in self.providers.iter_mut() {
+        for (index, provider) in self.providers.iter_mut().enumerate() {
             let kind = provider.kind();
             let wait_ms = self.policy.interval(kind).as_millis() as u64;
-            let due = match self.last_ms.get(&kind) {
+            let due = match self.last_ms.get(&index) {
                 // 用 >= 而非 >：间隔刚好到达时必须采样。
                 Some(last) => now.saturating_sub(*last) >= wait_ms,
                 None => true,
@@ -122,7 +137,7 @@ impl<S: EventSink, C: Clock> Sampler<S, C> {
             }
 
             // 成功与失败都更新时间戳，避免持续捶打一个失败的 provider。
-            self.last_ms.insert(kind, now);
+            self.last_ms.insert(index, now);
             match provider.collect() {
                 Ok(fragment) => snapshot.merge(fragment),
                 Err(err) => {
@@ -148,6 +163,7 @@ impl<S: EventSink, C: Clock> Sampler<S, C> {
 mod tests {
     use super::*;
     use crate::clock::FakeClock;
+    use crate::provider::ProviderError;
     use crate::snapshot::{CpuSnapshot, DiskSnapshot, MemorySnapshot, NetworkSnapshot};
     use crate::sink::EventSink;
     use std::sync::{Arc, Mutex};
@@ -220,6 +236,18 @@ mod tests {
                         rx_bytes_total: None,
                         tx_bytes_total: None,
                     }])
+                }
+                MetricKind::Gpu => {
+                    use crate::snapshot::{GpuCapabilities, GpuSnapshot, GpuVendor};
+                    crate::snapshot::MetricFragment::Gpu(GpuSnapshot::new(
+                        "fake-gpu".into(),
+                        "Fake GPU".into(),
+                        GpuVendor::Nvidia,
+                        GpuCapabilities::none(),
+                    ))
+                }
+                MetricKind::Sensors => {
+                    return Err(ProviderError::NotAvailable);
                 }
             })
         }
@@ -323,6 +351,32 @@ mod tests {
         assert!(snapshot.memory.is_some(), "另一个 provider 不应被失败影响");
         assert_eq!(*failed_call.lock().unwrap(), 1);
         assert_eq!(*ok_call.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn 同一指标域的两块gpu各自独立采样() {
+        // 回归钉住：调度键必须按 provider 索引，按 kind 会让第二块 GPU 永远不被采集。
+        let calls: Vec<_> = (0..2).map(|_| Arc::new(Mutex::new(0))).collect();
+        let providers: Vec<Box<dyn MetricProvider>> = calls
+            .iter()
+            .map(|c| Box::new(FakeProvider::new(MetricKind::Gpu, c.clone(), false)) as Box<dyn MetricProvider>)
+            .collect();
+        let mut sampler = Sampler::new(
+            StaticPolicy::ac(),
+            providers,
+            CollectingSink(Arc::new(Mutex::new(vec![]))),
+            FakeClock::new(0),
+        );
+
+        let snapshot = sampler.sample_once();
+
+        assert_eq!(*calls[0].lock().unwrap(), 1, "第一块 GPU 应被采样");
+        assert_eq!(*calls[1].lock().unwrap(), 1, "第二块 GPU 也独立采样，不能被第一块遮挡");
+        assert_eq!(
+            snapshot.gpus.expect("GPU 域应有值").len(),
+            2,
+            "两块 GPU 都应进入快照，不能互相覆盖"
+        );
     }
 
     #[test]

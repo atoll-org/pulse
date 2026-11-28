@@ -1,0 +1,46 @@
+{
+  "app": {
+    "name": "Pulse",
+    "waiting": "Waiting for data...",
+    "live": "Live monitoring"
+  },
+  "metric": {
+    "cpu": "CPU",
+    "gpu": "GPU",
+    "memory": "Memory",
+    "network": "Network",
+    "down": "Down",
+    "up": "Up"
+  },
+  "section": {
+    "core": "Core metrics",
+    "trend": "Trends",
+    "detail": "Details",
+    "cores": "Per-core utilization",
+    "sensors": "Sensors",
+    "cpuTrend": "CPU utilization",
+    "gpuTrend": "GPU utilization / temperature",
+    "memoryTrend": "Memory history",
+    "networkTrend": "Network throughput"
+  },
+  "sensor": {
+    "bridgeUnavailable": "Sensor bridge unavailable. Install the LHM service to read CPU temperature, power and NVMe temperature.",
+    "empty": "Bridge connected, but no sensors are available."
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "powerSave": "Power saving mode",
+    "alwaysOnTop": "Always on top",
+    "autoUpdate": "Check for updates automatically",
+    "openLogs": "Open log directory",
+    "checkUpdate": "Check for updates",
+    "updateAvailable": "New version available",
+    "upToDate": "Up to date",
+    "networkError": "Update check failed, please check your network",
+    "openDownloadPage": "Open download page in browser"
+  },
+  "compact": {
+    "hint": "Double-click to expand dashboard"
+  }
+}

@@ -12,7 +12,7 @@ pub const SCHEMA_VERSION: &str = "1.0.0";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HardwareSnapshot {
     pub schema_version: String,
-    /// UNIX  epoch 毫秒，采样组装时刻。
+    /// UNIX epoch 毫秒，采样组装时刻。
     pub captured_at_ms: u64,
     pub cpu: Option<CpuSnapshot>,
     pub memory: Option<MemorySnapshot>,
@@ -20,6 +20,10 @@ pub struct HardwareSnapshot {
     pub disks: Option<Vec<DiskSnapshot>>,
     /// `None` = 枚举失败；`Some(vec![])` = 枚举成功但没有网卡。
     pub networks: Option<Vec<NetworkSnapshot>>,
+    /// 每块 GPU 一个元素；`None` = 枚举未执行。
+    pub gpus: Option<Vec<GpuSnapshot>>,
+    /// LHM 桥接提供的传感器温度/功耗；`None` = 桥接不可用。
+    pub sensors: Option<Vec<SensorSnapshot>>,
 }
 
 impl HardwareSnapshot {
@@ -32,6 +36,8 @@ impl HardwareSnapshot {
             memory: None,
             disks: None,
             networks: None,
+            gpus: None,
+            sensors: None,
         }
     }
 
@@ -42,6 +48,9 @@ impl HardwareSnapshot {
             MetricFragment::Memory(v) => self.memory = Some(v),
             MetricFragment::Disks(v) => self.disks = Some(v),
             MetricFragment::Networks(v) => self.networks = Some(v),
+            // 每块 GPU 各是一个 provider 实例，采用追加而非覆盖。
+            MetricFragment::Gpu(v) => self.gpus.get_or_insert_with(Vec::new).push(v),
+            MetricFragment::Sensors(v) => self.sensors = Some(v),
         }
     }
 }
@@ -95,6 +104,115 @@ pub struct NetworkSnapshot {
     pub tx_bytes_total: Option<u64>,
 }
 
+/// GPU 厂商，英文标识符，不随 UI 语言变化。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GpuVendor {
+    Nvidia,
+    Amd,
+    Intel,
+}
+
+/// GPU 能力标记：由 provider 在读取前探测驱动是否支持，UI 据此显示字段或"不可用"。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuCapabilities {
+    pub utilization: bool,
+    pub temperature: bool,
+    pub hotspot_temperature: bool,
+    pub intake_temperature: bool,
+    pub core_frequency: bool,
+    pub memory_frequency: bool,
+    pub power: bool,
+    pub board_power: bool,
+    pub voltage: bool,
+    pub fan_speed: bool,
+    pub vram: bool,
+    pub encoder: bool,
+    pub decoder: bool,
+}
+
+impl GpuCapabilities {
+    /// 全部能力均不支持时用于"硬件存在但驱动不暴露深度指标"的场景。
+    pub fn none() -> Self {
+        Self {
+            utilization: false,
+            temperature: false,
+            hotspot_temperature: false,
+            intake_temperature: false,
+            core_frequency: false,
+            memory_frequency: false,
+            power: false,
+            board_power: false,
+            voltage: false,
+            fan_speed: false,
+            vram: false,
+            encoder: false,
+            decoder: false,
+        }
+    }
+}
+
+/// 单块 GPU 的指标。所有动态字段是 `Option`，不可用就是 `None`，不填 0。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GpuSnapshot {
+    pub id: String,
+    pub name: String,
+    pub vendor: GpuVendor,
+    pub capabilities: GpuCapabilities,
+    pub utilization_percent: Option<f32>,
+    /// 边缘温度。
+    pub temperature_celsius: Option<f32>,
+    /// 热点温度，仅 AMD 等支持时可读。
+    pub hotspot_temperature_celsius: Option<f32>,
+    pub intake_temperature_celsius: Option<f32>,
+    pub core_frequency_mhz: Option<u64>,
+    pub memory_frequency_mhz: Option<u64>,
+    pub power_watts: Option<f32>,
+    pub board_power_watts: Option<f32>,
+    pub voltage_volts: Option<f32>,
+    pub fan_speed_rpm: Option<u32>,
+    pub memory_used_bytes: Option<u64>,
+    pub memory_total_bytes: Option<u64>,
+    pub memory_utilization_percent: Option<f32>,
+    pub encoder_utilization_percent: Option<f32>,
+    pub decoder_utilization_percent: Option<f32>,
+}
+
+impl GpuSnapshot {
+    /// 构造一块只有标识信息的 GPU，所有读数留空。
+    pub fn new(id: String, name: String, vendor: GpuVendor, capabilities: GpuCapabilities) -> Self {
+        Self {
+            id,
+            name,
+            vendor,
+            capabilities,
+            utilization_percent: None,
+            temperature_celsius: None,
+            hotspot_temperature_celsius: None,
+            intake_temperature_celsius: None,
+            core_frequency_mhz: None,
+            memory_frequency_mhz: None,
+            power_watts: None,
+            board_power_watts: None,
+            voltage_volts: None,
+            fan_speed_rpm: None,
+            memory_used_bytes: None,
+            memory_total_bytes: None,
+            memory_utilization_percent: None,
+            encoder_utilization_percent: None,
+            decoder_utilization_percent: None,
+        }
+    }
+}
+
+/// LHM 桥接提供的单个传感器读数。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SensorSnapshot {
+    /// 稳定英文标识，例如 `cpu_package_temperature`。
+    pub id: String,
+    pub value: Option<f32>,
+    pub unit: String,
+}
+
 /// 指标域标识，用于调度频率与失败记录。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MetricKind {
@@ -102,6 +220,9 @@ pub enum MetricKind {
     Memory,
     Disk,
     Network,
+    Gpu,
+    /// LHM 桥接传感器，采集频率 3-5 秒。
+    Sensors,
 }
 
 /// provider 采集成功后返回的一个指标域。
@@ -111,6 +232,9 @@ pub enum MetricFragment {
     Memory(MemorySnapshot),
     Disks(Vec<DiskSnapshot>),
     Networks(Vec<NetworkSnapshot>),
+    /// 单块 GPU；多卡时由 sampler 逐块追加。
+    Gpu(GpuSnapshot),
+    Sensors(Vec<SensorSnapshot>),
 }
 
 impl MetricFragment {
@@ -121,6 +245,8 @@ impl MetricFragment {
             Self::Memory(_) => MetricKind::Memory,
             Self::Disks(_) => MetricKind::Disk,
             Self::Networks(_) => MetricKind::Network,
+            Self::Gpu(_) => MetricKind::Gpu,
+            Self::Sensors(_) => MetricKind::Sensors,
         }
     }
 }
@@ -149,18 +275,46 @@ mod tests {
         assert!(s.memory.is_none());
         assert!(s.disks.is_none());
         assert!(s.networks.is_none());
+        assert!(s.gpus.is_none(), "GPU 域应为空，不可伪造硬件");
+        assert!(s.sensors.is_none());
     }
 
     #[test]
     fn 空快照序列化后动态字段为_json_空值而非零() {
         let value = serde_json::to_value(HardwareSnapshot::new(0)).unwrap();
         assert_eq!(value["schema_version"], "1.0.0");
-        for field in ["cpu", "memory", "disks", "networks"] {
+        for field in ["cpu", "memory", "disks", "networks", "gpus", "sensors"] {
             assert!(
                 value[field].is_null(),
                 "{field} 应序列化为 null，不能用 0 冒充不可读取"
             );
         }
+    }
+
+    fn fake_gpu(id: &str) -> GpuSnapshot {
+        GpuSnapshot::new(id.into(), id.into(), GpuVendor::Nvidia, GpuCapabilities::none())
+    }
+
+    #[test]
+    fn 多块gpu由多个provider逐块追加而非互相覆盖() {
+        let mut s = HardwareSnapshot::new(0);
+        s.merge(MetricFragment::Gpu(fake_gpu("gpu-0")));
+        s.merge(MetricFragment::Gpu(fake_gpu("gpu-1")));
+
+        let gpus = s.gpus.expect("GPU 域应有值");
+        assert_eq!(gpus.len(), 2, "两块 GPU 必须都保留，覆盖会丢失一块");
+        assert_eq!(gpus[0].id, "gpu-0");
+        assert_eq!(gpus[1].id, "gpu-1");
+    }
+
+    #[test]
+    fn gpu不可用字段序列化为空值而非零() {
+        let mut s = HardwareSnapshot::new(0);
+        s.merge(MetricFragment::Gpu(fake_gpu("gpu-0")));
+        let value = serde_json::to_value(s).unwrap();
+
+        assert!(value["gpus"][0]["temperature_celsius"].is_null());
+        assert!(value["gpus"][0]["power_watts"].is_null());
     }
 
     #[test]
