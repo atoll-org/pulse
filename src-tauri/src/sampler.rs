@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::clock::{Clock, SystemClock};
 use crate::provider::MetricProvider;
-use crate::snapshot::{HardwareSnapshot, MetricKind};
+use crate::snapshot::{HardwareSnapshot, MetricFragment, MetricKind};
 use crate::sink::EventSink;
 
 /// 决定每个指标域多久采一次，以及主循环的空转间隔。
@@ -106,6 +106,12 @@ pub struct Sampler<S: EventSink, C: Clock = SystemClock, P: SamplingPolicy = Sta
     /// 按 provider 索引而非指标域记录上次采样：多块 GPU 是同 kind 的多个实例，
     /// 若按 kind 记录，第二块永远不会到期。
     last_ms: HashMap<usize, u64>,
+    /// 每个 provider 最近一次成功采集的结果。
+    ///
+    /// 主循环节奏（100ms）远快于各域采样间隔（1–10s）。若每次都用空快照组装，
+    /// 未到期的域会在两次采样之间变成 `None`，前端表现为数值闪空、曲线断裂、
+    /// 每秒十次重渲染。这里缓存最近结果，保证每次推送都是完整视图。
+    last_fragments: HashMap<usize, MetricFragment>,
 }
 
 impl<S: EventSink, C: Clock, P: SamplingPolicy> Sampler<S, C, P> {
@@ -116,13 +122,17 @@ impl<S: EventSink, C: Clock, P: SamplingPolicy> Sampler<S, C, P> {
             sink,
             clock,
             last_ms: HashMap::new(),
+            last_fragments: HashMap::new(),
         }
     }
 
-    /// 采一次并推送。provider 失败时该域保持 `None`，其余域照常输出。
+    /// 按各域间隔采样，组装完整快照。
+    ///
+    /// 只有本轮确实有 provider 到期并执行采集时才推送；100ms 空转不打扰前端。
+    /// provider 失败时移除其缓存，该域如实为空，不沿用陈旧值。
     pub fn sample_once(&mut self) -> HardwareSnapshot {
         let now = self.clock.now_ms();
-        let mut snapshot = HardwareSnapshot::new(now);
+        let mut collected = false;
 
         for (index, provider) in self.providers.iter_mut().enumerate() {
             let kind = provider.kind();
@@ -138,15 +148,38 @@ impl<S: EventSink, C: Clock, P: SamplingPolicy> Sampler<S, C, P> {
 
             // 成功与失败都更新时间戳，避免持续捶打一个失败的 provider。
             self.last_ms.insert(index, now);
+            collected = true;
             match provider.collect() {
-                Ok(fragment) => snapshot.merge(fragment),
+                Ok(fragment) => {
+                    self.last_fragments.insert(index, fragment);
+                }
                 Err(err) => {
                     let _ = err; // 错误码留给后续日志层，本阶段只保证不中断其他 provider。
+                    self.last_fragments.remove(&index);
                 }
             }
         }
 
-        self.sink.emit(&snapshot);
+        let snapshot = self.assemble(now);
+        if collected {
+            self.sink.emit(&snapshot);
+        }
+        snapshot
+    }
+
+    /// 用各 provider 最近一次成功的结果组装完整快照。
+    ///
+    /// 按 provider 索引排序而非直接遍历 HashMap：后者顺序不稳定，多 GPU 时会让
+    /// 卡片顺序在每次刷新间跳动。
+    fn assemble(&self, captured_at_ms: u64) -> HardwareSnapshot {
+        let mut snapshot = HardwareSnapshot::new(captured_at_ms);
+        let mut indexes: Vec<usize> = self.last_fragments.keys().copied().collect();
+        indexes.sort_unstable();
+        for index in indexes {
+            if let Some(fragment) = self.last_fragments.get(&index) {
+                snapshot.merge(fragment.clone());
+            }
+        }
         snapshot
     }
 
@@ -380,14 +413,77 @@ mod tests {
     }
 
     #[test]
-    fn 每次采样恰好推送一个快照() {
+    fn 未到期的域沿用上次采样值而不是变空() {
+        // 回归钉住用户反馈的"桌面窗口一直刷新、显示不连续"：
+        // 主循环 100ms 一次，若每次都用空快照组装，CPU/磁盘会在两次采样之间闪空。
+        let calls: Vec<_> = (0..4).map(|_| Arc::new(Mutex::new(0))).collect();
+        let mut sampler = Sampler::new(
+            StaticPolicy::ac(),
+            all_providers(&calls),
+            CollectingSink(Arc::new(Mutex::new(vec![]))),
+            FakeClock::new(0),
+        );
+
+        let first = sampler.sample_once();
+        assert!(first.cpu.is_some() && first.disks.is_some(), "首次采样应填满所有域");
+
+        // 推进 100ms：没有任何 provider 到期。
+        sampler.clock.advance(100);
+        let second = sampler.sample_once();
+
+        assert!(second.cpu.is_some(), "CPU 未到期，必须沿用上次值，不能变空");
+        assert!(second.disks.is_some(), "磁盘 5 秒才采一次，中间必须沿用上次值");
+        assert_eq!(second.captured_at_ms, 100, "时间戳应反映本次组装时刻");
+    }
+
+    #[test]
+    fn 没有provider到期时不推送空快照() {
         let sink = CollectingSink(Arc::new(Mutex::new(vec![])));
         let received = sink.0.clone();
-        let mut sampler = Sampler::new(StaticPolicy::ac(), all_providers(&(0..4).map(|_| Arc::new(Mutex::new(0))).collect::<Vec<_>>()), sink, FakeClock::new(0));
+        let mut sampler = Sampler::new(
+            StaticPolicy::ac(),
+            all_providers(&(0..4).map(|_| Arc::new(Mutex::new(0))).collect::<Vec<_>>()),
+            sink,
+            FakeClock::new(0),
+        );
 
-        sampler.sample_once();
-        sampler.sample_once();
+        sampler.sample_once(); // 首次全部到期，推送一次
+        sampler.sample_once(); // 同一时刻无到期，不推送
 
-        assert_eq!(received.lock().unwrap().len(), 2, "两次采样应恰好收到两个快照");
+        assert_eq!(
+            received.lock().unwrap().len(),
+            1,
+            "没有新数据时不应推送，否则前端每秒收到十次相同快照"
+        );
+    }
+
+    #[test]
+    fn 每秒推送一次完整快照() {
+        let sink = CollectingSink(Arc::new(Mutex::new(vec![])));
+        let received = sink.0.clone();
+        let mut sampler = Sampler::new(
+            StaticPolicy::ac(),
+            all_providers(&(0..4).map(|_| Arc::new(Mutex::new(0))).collect::<Vec<_>>()),
+            sink,
+            FakeClock::new(0),
+        );
+
+        // 模拟 3 秒的主循环：每 100ms 一次。
+        for _ in 0..30 {
+            sampler.sample_once();
+            sampler.clock.advance(100);
+        }
+
+        let snapshots = received.lock().unwrap();
+        // 第 0、1、2、3 秒各一次，共约 4 次；关键是不能是 30 次。
+        assert!(
+            snapshots.len() <= 5,
+            "3 秒内推送 {} 次，应约为 4 次；过多说明空转也在推送",
+            snapshots.len()
+        );
+        assert!(
+            snapshots.iter().all(|s| s.cpu.is_some() && s.disks.is_some()),
+            "每次推送都必须是完整快照，不能有域缺失"
+        );
     }
 }
