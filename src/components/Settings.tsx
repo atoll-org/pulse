@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../locales/i18n";
+import { useUpdater } from "../hooks/useUpdater";
 
 interface SettingsProps {
   onClose?: () => void;
@@ -12,12 +13,9 @@ export function Settings({ onClose }: SettingsProps) {
   const [powerSave, setPowerSave] = useState(false);
   const [alwaysOnTop, setAlwaysOnTop] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
-  const [updateStatus, setUpdateStatus] = useState("");
+  const { status, checkForUpdate, installPending } = useUpdater();
 
-  const checkUpdate = async () => {
-    // 三段式交互的入口；真正实现在 C17 的 updater 命令中。
-    setUpdateStatus(t("settings.networkError"));
-  };
+  const checkUpdate = () => void checkForUpdate();
 
   return (
     <div className="settings" data-testid="settings">
@@ -54,8 +52,26 @@ export function Settings({ onClose }: SettingsProps) {
       </label>
 
       <div className="setting-row">
-        <button onClick={() => void checkUpdate()}>{t("settings.checkUpdate")}</button>
-        {updateStatus && <span className="muted">{updateStatus}</span>}
+        <button onClick={checkUpdate} disabled={status === "checking"}>
+          {t("settings.checkUpdate")}
+        </button>
+        {status === "available" && (
+          <button onClick={() => void installPending()}>{t("settings.updateAvailable")}</button>
+        )}
+        {status === "upToDate" && <span className="muted">{t("settings.upToDate")}</span>}
+        {status === "networkError" && (
+          <span className="muted">
+            {t("settings.networkError")}
+            <a
+              href="https://github.com/atoll-org/pulse/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              style={{ marginLeft: 8 }}
+            >
+              {t("settings.openDownloadPage")}
+            </a>
+          </span>
+        )}
       </div>
     </div>
   );

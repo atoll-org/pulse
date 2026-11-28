@@ -39,6 +39,14 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/atoll-org/pulse/releases/latest/download/latest.json"
+      ],
+      "pubkey": "REPLACE_WITH_TAURI_SIGNING_PUBLIC_KEY"
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
