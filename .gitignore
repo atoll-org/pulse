@@ -1,0 +1,20 @@
+# Rust 构建产物
+/src-tauri/target/
+
+# 前端（第二部分引入）
+node_modules/
+dist/
+
+# 日志与本地配置
+*.log
+.env
+.env.local
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+
+# 系统
+Thumbs.db
+.DS_Store
