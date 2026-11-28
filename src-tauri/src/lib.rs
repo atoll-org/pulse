@@ -5,6 +5,7 @@
 
 pub mod clock;
 pub mod provider;
+pub mod providers;
 pub mod sampler;
 pub mod sink;
 pub mod snapshot;
