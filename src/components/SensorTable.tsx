@@ -1,12 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { UNAVAILABLE } from "../lib/format";
 
 /** LHM 桥接传感器全表。桥接不可用时显示引导而非错误弹窗（PRD §3.4）。 */
 export function SensorTable() {
   const { t } = useTranslation();
-  useSnapshotStream();
   const sensors = useSnapshotStore((s) => s.latest?.sensors ?? null);
 
   return (

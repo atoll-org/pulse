@@ -44,22 +44,21 @@ button, select, input { font-family: var(--font-ui); }
   margin-bottom: 20px;
 }
 .ring-card {
-  position: relative;
-  min-height: 180px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  min-height: 196px;
 }
-.ring-card-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
-.ring-svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+.ring-card-label { font-size: 12px; color: var(--text-secondary); }
+.ring-visual { position: relative; width: 118px; height: 118px; flex: none; }
+.ring-svg { display: block; width: 118px; height: 118px; transform: rotate(-90deg); }
 .ring-track { fill: none; stroke: rgba(232, 234, 237, 0.08); stroke-width: 7; }
 .ring-value { fill: none; stroke-width: 7; stroke-linecap: round; }
 .ring-card-center {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   pointer-events: none;
@@ -67,10 +66,27 @@ button, select, input { font-family: var(--font-ui); }
 .ring-card-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 26px;
   font-weight: 600;
+  line-height: 1;
+  text-align: center;
 }
-.ring-card-sub { font-size: 10px; color: var(--text-secondary); margin-top: 4px; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.network-rates { display: flex; flex-direction: column; align-items: center; gap: 3px; line-height: 1.15; }
+.ring-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  max-width: 100%;
+}
+.ring-card-sub {
+  font-size: 10px;
+  color: var(--text-secondary);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .chart-grid {
   display: grid;
@@ -82,10 +98,26 @@ button, select, input { font-family: var(--font-ui); }
   background: color-mix(in srgb, var(--bg-base) 95%, white);
   border: 1px solid color-mix(in srgb, var(--bg-base) 88%, white);
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px 20px 12px;
 }
-.trend-title { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
-.trend-canvas { width: 100%; min-height: 160px; }
+.trend-card { display: flex; flex-direction: column; min-height: 240px; }
+.trend-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.trend-title { font-size: 12px; color: var(--text-secondary); }
+.trend-latest { font-size: 13px; font-weight: 600; }
+.trend-canvas-wrap { position: relative; flex: 1; min-height: 170px; }
+.trend-canvas { position: absolute; inset: 0; }
+.trend-canvas .uplot { width: 100%; height: 100%; }
+.trend-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.trend-unit { text-align: right; height: 14px; }
 
 .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .detail-grid > :last-child { grid-column: 1 / -1; }

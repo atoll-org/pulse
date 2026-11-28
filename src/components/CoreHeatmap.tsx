@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { UNAVAILABLE } from "../lib/format";
 import { COLORS } from "../lib/tokens";
@@ -7,7 +6,6 @@ import { COLORS } from "../lib/tokens";
 /** 逐核热力矩阵：CSS Grid + 背景色映射，背景透明度随利用率变化。 */
 export function CoreHeatmap() {
   const { t } = useTranslation();
-  useSnapshotStream();
   const cores = useSnapshotStore((s) => s.latest?.cpu?.per_core_utilization_percent ?? null);
 
   if (!cores) {

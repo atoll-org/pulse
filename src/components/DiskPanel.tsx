@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { formatBytes, UNAVAILABLE } from "../lib/format";
 import { COLORS } from "../lib/tokens";
@@ -7,7 +6,6 @@ import { COLORS } from "../lib/tokens";
 /** 磁盘列表：各卷容量、使用率与读写吞吐。 */
 export function DiskPanel() {
   const { t } = useTranslation();
-  useSnapshotStream();
   const disks = useSnapshotStore((s) => s.latest?.disks ?? null);
 
   return (

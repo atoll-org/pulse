@@ -14,10 +14,10 @@
       {
         "label": "main",
         "title": "Pulse",
-        "width": 1100,
-        "height": 750,
-        "minWidth": 800,
-        "minHeight": 500,
+        "width": 1280,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 600,
         "resizable": true,
         "center": true,
         "visible": true

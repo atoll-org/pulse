@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { bytesPerSecToMbps, UNAVAILABLE } from "../lib/format";
 import { COLORS } from "../lib/tokens";
@@ -7,7 +6,6 @@ import { COLORS } from "../lib/tokens";
 /** 网络接口列表：每块网卡的上下行速率与累计流量。 */
 export function NetworkPanel() {
   const { t } = useTranslation();
-  useSnapshotStream();
   const networks = useSnapshotStore((s) => s.latest?.networks ?? null);
 
   return (

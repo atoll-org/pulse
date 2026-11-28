@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { formatCelsius, formatPercent, UNAVAILABLE } from "../lib/format";
 import type { GpuSnapshot } from "../types/snapshot";
@@ -37,7 +36,6 @@ function GpuCard({ gpu, t }: { gpu: GpuSnapshot; t: (key: string) => string }) {
 /** 逐 GPU 详情：每块卡独立展示，能力不支持的字段诚实标注不可用。 */
 export function GpuPanel() {
   const { t } = useTranslation();
-  useSnapshotStream();
   const gpus = useSnapshotStore((s) => s.latest?.gpus ?? null);
 
   return (

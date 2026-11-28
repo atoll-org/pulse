@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
-import { bytesPerSecToMbps, formatBytes, formatPercent } from "../lib/format";
+import { formatBytes, formatPercent } from "../lib/format";
 import { COLORS } from "../lib/tokens";
 import { RingCard } from "./RingCard";
 import { CoreHeatmap } from "./CoreHeatmap";
@@ -10,6 +10,11 @@ import { SensorTable } from "./SensorTable";
 import { DiskPanel } from "./DiskPanel";
 import { NetworkPanel } from "./NetworkPanel";
 import { GpuPanel } from "./GpuPanel";
+
+/** 字节/秒转 Mbps 的纯数值字符串（单位由卡片 sublabel 提供）。 */
+function mbps(value: number | null): string {
+  return ((value ?? 0) / 125_000).toFixed(2);
+}
 
 /** 单一主窗口监控台：环形卡片 + 趋势图 + 逐核/磁盘/网络/GPU/传感器详情。 */
 export function Dashboard() {
@@ -56,11 +61,19 @@ export function Dashboard() {
         <RingCard
           label={t("metric.network")}
           value={null}
-          displayValue={latest?.networks === null || latest?.networks === undefined
-            ? "—"
-            : `${bytesPerSecToMbps(rx)} / ${bytesPerSecToMbps(tx)}`}
+          displayValue={
+            latest?.networks === null || latest?.networks === undefined ? (
+              "—"
+            ) : (
+              <span className="network-rates">
+                <span>↓ {mbps(rx)}</span>
+                <span>↑ {mbps(tx)}</span>
+              </span>
+            )
+          }
           color={COLORS.networkDown}
-          sublabel={`${t("section.downRate")} / ${t("section.upRate")}`}
+          valueSize={15}
+          sublabel="Mbps"
         />
       </section>
 
