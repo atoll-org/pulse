@@ -98,8 +98,8 @@ impl SamplingPolicy for StaticPolicy {
 }
 
 /// 持有一组 provider，按策略采样并推送快照。
-pub struct Sampler<S: EventSink, C: Clock = SystemClock> {
-    policy: StaticPolicy,
+pub struct Sampler<S: EventSink, C: Clock = SystemClock, P: SamplingPolicy = StaticPolicy> {
+    policy: P,
     providers: Vec<Box<dyn MetricProvider>>,
     sink: S,
     clock: C,
@@ -108,8 +108,8 @@ pub struct Sampler<S: EventSink, C: Clock = SystemClock> {
     last_ms: HashMap<usize, u64>,
 }
 
-impl<S: EventSink, C: Clock> Sampler<S, C> {
-    pub fn new(policy: StaticPolicy, providers: Vec<Box<dyn MetricProvider>>, sink: S, clock: C) -> Self {
+impl<S: EventSink, C: Clock, P: SamplingPolicy> Sampler<S, C, P> {
+    pub fn new(policy: P, providers: Vec<Box<dyn MetricProvider>>, sink: S, clock: C) -> Self {
         Self {
             policy,
             providers,

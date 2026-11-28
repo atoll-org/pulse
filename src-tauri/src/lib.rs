@@ -4,6 +4,7 @@
 //! 采集数据通过 EventSink 推送，UI 层是未来的一个 sink 实现。
 
 pub mod clock;
+pub mod platform;
 pub mod provider;
 pub mod providers;
 pub mod sampler;
@@ -12,23 +13,38 @@ pub mod snapshot;
 
 pub use clock::{Clock, SystemClock};
 pub use provider::{MetricProvider, ProviderError};
-pub use providers::{CpuProvider, DiskProvider, MemoryProvider, NetworkProvider};
+pub use providers::{
+    AmdProvider, CpuProvider, DiskProvider, IntelProvider, LhmProvider, MemoryProvider,
+    NetworkProvider, NvidiaProvider,
+};
 pub use sampler::{SamplingPolicy, Sampler, StaticPolicy};
 pub use sink::EventSink;
 pub use snapshot::{HardwareSnapshot, MetricFragment, MetricKind, SCHEMA_VERSION};
 
 /// 用系统时钟装配一条完整的真实采集链路。
-pub fn system_sampler<S: EventSink>(
-    policy: StaticPolicy,
+pub fn system_sampler<S: EventSink, P: SamplingPolicy>(
+    policy: P,
     sink: S,
-) -> Sampler<S, SystemClock> {
+) -> Sampler<S, SystemClock, P> {
     let clock = std::sync::Arc::new(SystemClock);
-    let providers: Vec<Box<dyn MetricProvider>> = vec![
+    let mut providers: Vec<Box<dyn MetricProvider>> = vec![
         Box::new(CpuProvider::new()),
         Box::new(MemoryProvider::new()),
         Box::new(DiskProvider::new(clock.clone())),
         Box::new(NetworkProvider::new(clock.clone())),
     ];
+    // 每块 GPU 一个实例；枚举失败（无驱动/无设备）时返回空，不阻塞其他采集。
+    for gpu in NvidiaProvider::enumerate() {
+        providers.push(Box::new(gpu));
+    }
+    for gpu in AmdProvider::enumerate() {
+        providers.push(Box::new(gpu));
+    }
+    for gpu in IntelProvider::enumerate() {
+        providers.push(Box::new(gpu));
+    }
+    // LHM 桥接不可用时该 provider 的 collect 返回 Err，采样循环自动降级。
+    providers.push(Box::new(LhmProvider::new()));
     Sampler::new(policy, providers, sink, SystemClock)
 }
 
