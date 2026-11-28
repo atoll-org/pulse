@@ -18,6 +18,29 @@
     "detail": "Details",
     "cores": "Per-core utilization",
     "sensors": "Sensors",
+    "disks": "Disks",
+    "networkInterfaces": "Network interfaces",
+    "gpuDetail": "GPU details",
+    "noGpu": "No GPU detected or driver unavailable",
+    "volume": "Volume",
+    "usage": "Usage",
+    "read": "Read",
+    "write": "Write",
+    "interface": "Interface",
+    "total": "Total",
+    "value": "Value",
+    "downRate": "Down",
+    "upRate": "Up",
+    "gpuField": {
+      "utilization": "Utilization",
+      "edge": "Edge temperature",
+      "hotspot": "Hotspot temperature",
+      "intake": "Intake temperature",
+      "coreClock": "Core clock",
+      "power": "Power",
+      "fan": "Fan",
+      "vram": "VRAM"
+    },
     "cpuTrend": "CPU utilization",
     "gpuTrend": "GPU utilization / temperature",
     "memoryTrend": "Memory history",
@@ -39,8 +62,5 @@
     "upToDate": "Up to date",
     "networkError": "Update check failed, please check your network",
     "openDownloadPage": "Open download page in browser"
-  },
-  "compact": {
-    "hint": "Double-click to expand dashboard"
   }
 }

@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "label": "dashboard",
+        "label": "main",
         "title": "Pulse",
         "width": 1100,
         "height": 750,
@@ -20,19 +20,7 @@
         "minHeight": 500,
         "resizable": true,
         "center": true,
-        "visible": false
-      },
-      {
-        "label": "compact",
-        "title": "Pulse Compact",
-        "width": 340,
-        "height": 40,
-        "resizable": false,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "center": true
+        "visible": true
       }
     ],
     "security": {

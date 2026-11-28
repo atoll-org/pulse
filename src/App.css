@@ -22,39 +22,7 @@ button, select, input { font-family: var(--font-ui); }
 .muted { color: var(--text-secondary); }
 .numeric { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-/* 紧凑条 */
-.compact-bar {
-  display: flex;
-  align-items: stretch;
-  height: 40px;
-  padding: 0 8px;
-  background: rgba(14, 16, 20, 0.85);
-  border-radius: 8px;
-  color: var(--text-primary);
-  user-select: none;
-  cursor: default;
-}
-.compact-metric {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 10px;
-  border-top: 2px solid transparent;
-}
-.compact-metric + .compact-metric { border-left: 1px solid rgba(232, 234, 237, 0.08); }
-.compact-metric-label {
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  color: var(--text-secondary);
-}
-.compact-metric-value {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* 仪表盘 */
+/* 主窗口监控台 */
 .dashboard {
   min-height: 100vh;
   padding: 20px 24px 40px;
@@ -119,7 +87,17 @@ button, select, input { font-family: var(--font-ui); }
 .trend-title { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
 .trend-canvas { width: 100%; min-height: 160px; }
 
-.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.detail-grid > :last-child { grid-column: 1 / -1; }
+
+.small { font-size: 11px; }
+.bar-track { height: 3px; background: rgba(232, 234, 237, 0.08); border-radius: 2px; margin: 4px 0 2px; }
+.bar-fill { height: 100%; border-radius: 2px; }
+.gpu-list { display: flex; flex-direction: column; gap: 12px; }
+.gpu-detail { border: 1px solid rgba(232, 234, 237, 0.08); border-radius: 8px; padding: 10px 12px; }
+.gpu-detail-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 12px; }
+.gpu-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.gpu-detail-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .panel h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
 .core-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
 .core-cell {

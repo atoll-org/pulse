@@ -5,8 +5,7 @@ mod emitter;
 
 use std::sync::atomic::AtomicBool;
 
-use emitter::{AppHandleEmitter, SNAPSHOT_EVENT};
-use tauri::Manager;
+use emitter::AppHandleEmitter;
 
 use pulse_core::{platform::BatteryAwarePolicy, system_sampler};
 
@@ -15,7 +14,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            // 采集层完全独立于 UI，这里只负责把快照经 EventSink 广播出去。
+            // 采集层完全独立于 UI，这里只负责把快照经 EventSink 广播给主窗口。
             let emitter = AppHandleEmitter::new(app.handle().clone());
             let mut sampler = system_sampler(BatteryAwarePolicy::new(), emitter);
             let stop = std::sync::Arc::new(AtomicBool::new(false));
@@ -24,13 +23,8 @@ fn main() {
                 .name("pulse-sampler".into())
                 .spawn(move || sampler.run_loop(&stop_thread))?;
 
-            // 仪表盘按需展开：启动时显示紧凑条，仪表盘隐藏。
-            if let Some(compact) = app.get_webview_window("compact") {
-                // 不抢焦点，不出现在 Alt-Tab（Tauri 的 set_focusable 对应 WS_EX_NOACTIVATE/TOOLWINDOW）。
-                let _ = compact.set_focusable(false);
-                let _ = compact.show();
-            }
-            let _ = SNAPSHOT_EVENT;
+            // 主窗口在 tauri.conf.json 中声明为启动时可见，无需代码干预。
+            let _ = &app;
             Ok(())
         })
         .run(tauri::generate_context!())

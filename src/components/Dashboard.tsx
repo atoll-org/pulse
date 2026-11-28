@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useSnapshotStream } from "../hooks/useSnapshotStream";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { bytesPerSecToMbps, formatBytes, formatPercent } from "../lib/format";
@@ -6,9 +7,13 @@ import { RingCard } from "./RingCard";
 import { CoreHeatmap } from "./CoreHeatmap";
 import { TrendChart } from "./TrendChart";
 import { SensorTable } from "./SensorTable";
+import { DiskPanel } from "./DiskPanel";
+import { NetworkPanel } from "./NetworkPanel";
+import { GpuPanel } from "./GpuPanel";
 
-/** 完整仪表盘：首屏四张环形卡片 + 趋势图，第二屏逐核/磁盘/网络详情。 */
+/** 单一主窗口监控台：环形卡片 + 趋势图 + 逐核/磁盘/网络/GPU/传感器详情。 */
 export function Dashboard() {
+  const { t } = useTranslation();
   useSnapshotStream();
   const latest = useSnapshotStore((s) => s.latest);
 
@@ -19,22 +24,22 @@ export function Dashboard() {
   return (
     <div className="dashboard" data-testid="dashboard">
       <header className="dashboard-header">
-        <h1>Pulse</h1>
+        <h1>{t("app.name")}</h1>
         <span className="dashboard-status">
-          {latest === null ? "等待数据…" : "实时监控中"}
+          {latest === null ? t("app.waiting") : t("app.live")}
         </span>
       </header>
 
-      <section className="ring-grid" aria-label="核心指标">
+      <section className="ring-grid" aria-label={t("section.core")}>
         <RingCard
-          label="CPU"
+          label={t("metric.cpu")}
           value={latest?.cpu?.utilization_percent ?? null}
           displayValue={formatPercent(latest?.cpu?.utilization_percent ?? null)}
           color={COLORS.cpu}
           sublabel={latest?.cpu?.model ?? undefined}
         />
         <RingCard
-          label="GPU"
+          label={t("metric.gpu")}
           value={gpu?.utilization_percent ?? null}
           displayValue={formatPercent(gpu?.utilization_percent ?? null)}
           color={COLORS.gpu}
@@ -42,32 +47,35 @@ export function Dashboard() {
           sublabel={gpu?.name}
         />
         <RingCard
-          label="内存"
+          label={t("metric.memory")}
           value={latest?.memory?.used_percent ?? null}
           displayValue={formatPercent(latest?.memory?.used_percent ?? null)}
           color={COLORS.memory}
           sublabel={latest?.memory ? formatBytes(latest.memory.used_bytes) : undefined}
         />
         <RingCard
-          label="网络"
+          label={t("metric.network")}
           value={null}
           displayValue={latest?.networks === null || latest?.networks === undefined
             ? "—"
             : `${bytesPerSecToMbps(rx)} / ${bytesPerSecToMbps(tx)}`}
           color={COLORS.networkDown}
-          sublabel="下行 / 上行"
+          sublabel={`${t("section.downRate")} / ${t("section.upRate")}`}
         />
       </section>
 
-      <section className="chart-grid" aria-label="趋势图">
-        <TrendChart kind="cpu" title="CPU 利用率" />
-        <TrendChart kind="gpu" title="GPU 利用率 / 温度" />
-        <TrendChart kind="memory" title="内存历史" />
-        <TrendChart kind="network" title="网络吞吐" />
+      <section className="chart-grid" aria-label={t("section.trend")}>
+        <TrendChart kind="cpu" title={t("section.cpuTrend")} />
+        <TrendChart kind="gpu" title={t("section.gpuTrend")} />
+        <TrendChart kind="memory" title={t("section.memoryTrend")} />
+        <TrendChart kind="network" title={t("section.networkTrend")} />
       </section>
 
-      <section className="detail-grid" aria-label="详细信息">
+      <section className="detail-grid" aria-label={t("section.detail")}>
         <CoreHeatmap />
+        <GpuPanel />
+        <DiskPanel />
+        <NetworkPanel />
         <SensorTable />
       </section>
     </div>

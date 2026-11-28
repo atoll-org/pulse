@@ -18,6 +18,29 @@
     "detail": "详细信息",
     "cores": "逐核利用率",
     "sensors": "传感器",
+    "disks": "磁盘",
+    "networkInterfaces": "网络接口",
+    "gpuDetail": "GPU 详情",
+    "noGpu": "未检测到 GPU 或驱动不可用",
+    "volume": "卷",
+    "usage": "使用率",
+    "read": "读",
+    "write": "写",
+    "interface": "接口",
+    "total": "累计",
+    "value": "数值",
+    "downRate": "下行",
+    "upRate": "上行",
+    "gpuField": {
+      "utilization": "利用率",
+      "edge": "边缘温度",
+      "hotspot": "热点温度",
+      "intake": "进风温度",
+      "coreClock": "核心频率",
+      "power": "功耗",
+      "fan": "风扇",
+      "vram": "显存"
+    },
     "cpuTrend": "CPU 利用率",
     "gpuTrend": "GPU 利用率 / 温度",
     "memoryTrend": "内存历史",
@@ -39,8 +62,5 @@
     "upToDate": "已是最新",
     "networkError": "检查更新失败，请检查网络",
     "openDownloadPage": "在浏览器中打开下载页"
-  },
-  "compact": {
-    "hint": "双击展开仪表盘"
   }
 }

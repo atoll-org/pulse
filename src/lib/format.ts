@@ -33,9 +33,3 @@ export function formatBytes(value: number | null): string {
   }
   return `${n.toFixed(1)} ${units[i]}`;
 }
-
-/** 紧凑条用短格式：速率只显示数值，单位由标签提供。 */
-export function compactRate(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return UNAVAILABLE;
-  return (value / 125_000).toFixed(1);
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNAVAILABLE, bytesPerSecToMbps, compactRate, formatBytes, formatCelsius, formatPercent } from "./format";
+import { UNAVAILABLE, bytesPerSecToMbps, formatBytes, formatCelsius, formatPercent } from "./format";
 
 describe("显示格式化", () => {
   it("空值一律显示占位符而不是零", () => {
@@ -7,7 +7,6 @@ describe("显示格式化", () => {
     expect(formatCelsius(null)).toBe(UNAVAILABLE);
     expect(bytesPerSecToMbps(null)).toBe(UNAVAILABLE);
     expect(formatBytes(null)).toBe(UNAVAILABLE);
-    expect(compactRate(null)).toBe(UNAVAILABLE);
   });
 
   it("非有限数也不伪造数值", () => {

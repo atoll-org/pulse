@@ -28,9 +28,6 @@ export const SURFACE = {
 // 数值变化颜色过渡时长（毫秒），不使用计数递增动画。
 export const VALUE_TRANSITION_MS = 180;
 
-// 紧凑条高度上限（逻辑像素），三档 DPI 下均不得超过。
-export const COMPACT_MAX_HEIGHT = 40;
-
 // 环形/半环图数据色顺序，保证各视图一致。
 export const METRIC_COLOR: Record<"cpu" | "gpu" | "memory" | "network", string> = {
   cpu: COLORS.cpu,

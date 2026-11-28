@@ -1,4 +1,5 @@
 import type uPlot from "uplot";
+import { useTranslation } from "react-i18next";
 import { useSnapshotStore } from "../stores/snapshotStore";
 import { useUPlot } from "../hooks/useUPlot";
 import { COLORS, METRIC_COLOR } from "../lib/tokens";
@@ -45,6 +46,7 @@ function axisLabel(kind: ChartKind): string {
 
 /** 时间序列折线图：uPlot 单 Canvas，1.5px 线宽，monotone 插值由 uPlot 提供。 */
 export function TrendChart({ kind, title }: TrendChartProps) {
+  const { t } = useTranslation();
   const history = useSnapshotStore((s) => s.history);
   const color = kind === "network" ? COLORS.networkDown : METRIC_COLOR[kind];
 
@@ -72,7 +74,7 @@ export function TrendChart({ kind, title }: TrendChartProps) {
         {},
         { label: title, stroke: color, width: 1.5, fill: `${color}1f`, points: { show: false } },
         ...(kind === "network"
-          ? [{ label: "上行", stroke: COLORS.networkUp, width: 1.5, points: { show: false } }]
+          ? [{ label: t("section.upRate"), stroke: COLORS.networkUp, width: 1.5, points: { show: false } }]
           : []),
       ],
       legend: { show: true },
